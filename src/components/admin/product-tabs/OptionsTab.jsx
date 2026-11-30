@@ -15,7 +15,7 @@ import { inputClass } from "@/components/ui/FormField";
 import { extractList } from "@/utils/extractList";
 import { confirmDialog, alertDialog } from "@/store/useDialogStore";
 
-const OPTION_TYPES = ["SELECT", "COLOR", "SIZE"];
+const OPTION_TYPES = ["SELECT", "SIZE"];
 const DIMENSION_UNITS = ["mm", "cm", "in"];
 
 // Dimension inputs show when the option is explicitly typed SIZE, or when the

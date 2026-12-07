@@ -40,8 +40,15 @@ export default function DetailsTab({ product, onSaved }) {
         leadTimeLabel: product?.leadTimeLabel || "",
         minQty: product?.minQty ?? 1,
         status: product?.status || "DRAFT",
-        shortDescription: product?.shortDescription || "",
-        longDescription: product?.longDescription || "",
+        descriptionHeading: product?.descriptionHeading || "",
+        descriptionHeadingColor: product?.descriptionHeadingColor || "",
+        descriptionPoints:
+            Array.isArray(product?.descriptionPoints) && product.descriptionPoints.length
+                ? product.descriptionPoints.map((p) => ({
+                      text: p?.text || "",
+                      color: p?.color || ""
+                  }))
+                : [{ text: "", color: "" }],
         isCustomisable: product?.isCustomisable || false,
         allowDualColor: product?.allowDualColor || false,
         dualColorSurcharge: product?.dualColorSurcharge ?? 0
@@ -102,8 +109,14 @@ export default function DetailsTab({ product, onSaved }) {
             leadTimeLabel: form.leadTimeLabel?.trim() || "",
             minQty: Number(form.minQty) || 1,
             status: form.status,
-            shortDescription: form.shortDescription,
-            longDescription: form.longDescription,
+            descriptionHeading: form.descriptionHeading?.trim() || "",
+            descriptionHeadingColor: form.descriptionHeadingColor?.trim() || "",
+            descriptionPoints: (form.descriptionPoints || [])
+                .map((p) => ({
+                    text: (p?.text || "").trim(),
+                    color: (p?.color || "").trim()
+                }))
+                .filter((p) => p.text),
             isCustomisable: form.isCustomisable,
             allowDualColor: form.allowDualColor,
             dualColorSurcharge: Number(form.dualColorSurcharge) || 0
@@ -315,30 +328,144 @@ export default function DetailsTab({ product, onSaved }) {
                 </FormField>
             </div>
 
-            <FormField label="Short description">
-                <textarea
-                    className={`${inputClass} min-h-16 resize-y`}
-                    value={form.shortDescription}
-                    onChange={(e) =>
-                        setForm((prev) => ({
-                            ...prev,
-                            shortDescription: e.target.value
-                        }))
-                    }
-                />
+            <FormField label="About heading (optional)">
+                <div className="flex items-center gap-2">
+                    <input
+                        type="text"
+                        maxLength={80}
+                        placeholder='Defaults to "About this object"'
+                        className={`${inputClass} flex-1`}
+                        value={form.descriptionHeading}
+                        onChange={(e) =>
+                            setForm((prev) => ({
+                                ...prev,
+                                descriptionHeading: e.target.value
+                            }))
+                        }
+                    />
+                    <input
+                        type="color"
+                        title="Heading colour (blank = default)"
+                        className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-border"
+                        value={form.descriptionHeadingColor || "#000000"}
+                        onChange={(e) =>
+                            setForm((prev) => ({
+                                ...prev,
+                                descriptionHeadingColor: e.target.value
+                            }))
+                        }
+                    />
+                    {form.descriptionHeadingColor && (
+                        <button
+                            type="button"
+                            onClick={() =>
+                                setForm((prev) => ({
+                                    ...prev,
+                                    descriptionHeadingColor: ""
+                                }))
+                            }
+                            className="text-xs font-semibold text-text-muted underline hover:text-text"
+                        >
+                            Clear
+                        </button>
+                    )}
+                </div>
             </FormField>
 
-            <FormField label="Long description">
-                <textarea
-                    className={`${inputClass} min-h-24 resize-y`}
-                    value={form.longDescription}
-                    onChange={(e) =>
-                        setForm((prev) => ({
-                            ...prev,
-                            longDescription: e.target.value
-                        }))
-                    }
-                />
+            <FormField label="Points regarding product">
+                <div className="space-y-2">
+                    {form.descriptionPoints.map((point, index) => (
+                        <div key={index} className="flex items-start gap-2">
+                            <span className="pt-2.5 text-xs font-semibold text-text-muted">
+                                {index + 1}.
+                            </span>
+                            <textarea
+                                className={`${inputClass} min-h-10 flex-1 resize-y`}
+                                placeholder="Point text"
+                                value={point.text}
+                                onChange={(e) =>
+                                    setForm((prev) => ({
+                                        ...prev,
+                                        descriptionPoints: prev.descriptionPoints.map(
+                                            (p, i) =>
+                                                i === index
+                                                    ? { ...p, text: e.target.value }
+                                                    : p
+                                        )
+                                    }))
+                                }
+                            />
+                            <input
+                                type="color"
+                                title="Point colour (blank = default)"
+                                className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-border"
+                                value={point.color || "#000000"}
+                                onChange={(e) =>
+                                    setForm((prev) => ({
+                                        ...prev,
+                                        descriptionPoints: prev.descriptionPoints.map(
+                                            (p, i) =>
+                                                i === index
+                                                    ? { ...p, color: e.target.value }
+                                                    : p
+                                        )
+                                    }))
+                                }
+                            />
+                            {point.color && (
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setForm((prev) => ({
+                                            ...prev,
+                                            descriptionPoints:
+                                                prev.descriptionPoints.map((p, i) =>
+                                                    i === index ? { ...p, color: "" } : p
+                                                )
+                                        }))
+                                    }
+                                    className="pt-2.5 text-xs font-semibold text-text-muted underline hover:text-text"
+                                    title="Clear colour"
+                                >
+                                    Clear
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setForm((prev) => ({
+                                        ...prev,
+                                        descriptionPoints:
+                                            prev.descriptionPoints.length > 1
+                                                ? prev.descriptionPoints.filter(
+                                                      (_, i) => i !== index
+                                                  )
+                                                : [{ text: "", color: "" }]
+                                    }))
+                                }
+                                className="rounded-lg border border-border px-2 py-1.5 text-xs text-text-muted hover:text-red-500"
+                                title="Remove point"
+                            >
+                                ×
+                            </button>
+                        </div>
+                    ))}
+                    <button
+                        type="button"
+                        onClick={() =>
+                            setForm((prev) => ({
+                                ...prev,
+                                descriptionPoints: [
+                                    ...prev.descriptionPoints,
+                                    { text: "", color: "" }
+                                ]
+                            }))
+                        }
+                        className="rounded-lg border border-dashed border-border px-3 py-1.5 text-xs font-semibold text-text-muted hover:border-accent hover:text-accent"
+                    >
+                        + Add point
+                    </button>
+                </div>
             </FormField>
 
             <label className="flex items-center gap-2 text-sm font-medium text-text">

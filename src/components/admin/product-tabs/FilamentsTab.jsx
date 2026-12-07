@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -16,20 +17,26 @@ import { showToast } from "@/store/useToastStore";
 export default function FilamentsTab({ productId, onClose }) {
     const [filaments, setFilaments] = useState([]);
     const [selected, setSelected] = useState(new Set());
+
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
     const [error, setError] = useState("");
 
-    // Dual-colour combination manager — only used when the product has
-    // allowDualColor set on it. combos is [{primary, secondary}] of
-    // FilamentColor ids; pairs are stored and treated as unordered.
+    // Dual-colour settings
     const [allowDualColor, setAllowDualColor] = useState(false);
     const [combos, setCombos] = useState([]);
+
+    // Four independent fields
+    const [newPrimaryPartName, setNewPrimaryPartName] = useState("");
     const [newPrimary, setNewPrimary] = useState("");
+
+    const [newSecondaryPartName, setNewSecondaryPartName] = useState("");
     const [newSecondary, setNewSecondary] = useState("");
+
     const [combosSaving, setCombosSaving] = useState(false);
     const [combosError, setCombosError] = useState("");
 
+    // Load filaments and product details
     useEffect(() => {
         let cancelled = false;
 
@@ -49,62 +56,75 @@ export default function FilamentsTab({ productId, onClose }) {
                     "filaments",
                     "filament"
                 ]);
+
                 setFilaments(list);
 
-                // The product payload returns full filament objects (populated),
-                // but we only need their ids for the checkbox state.
                 const productDoc =
                     productRes?.data?.product || productRes?.data || {};
-                const current = productDoc.filaments || [];
+
+                const currentFilaments = productDoc.filaments || [];
+
                 setSelected(
                     new Set(
-                        current.map((f) =>
+                        currentFilaments.map((f) =>
                             typeof f === "object" ? f._id : f
                         )
                     )
                 );
+
                 setAllowDualColor(!!productDoc.allowDualColor);
+
                 setCombos(
                     (productDoc.allowedColorCombos || []).map((pair) => ({
+                        primaryPartName: pair.primaryPartName || "",
                         primary:
                             typeof pair.primary === "object"
-                                ? pair.primary._id
+                                ? pair.primary?._id
                                 : pair.primary,
+                        secondaryPartName: pair.secondaryPartName || "",
                         secondary:
                             typeof pair.secondary === "object"
-                                ? pair.secondary._id
+                                ? pair.secondary?._id
                                 : pair.secondary
                     }))
                 );
             } catch (err) {
-                if (!cancelled)
+                if (!cancelled) {
                     setError(err.message || "Failed to load filaments");
+                }
             } finally {
-                if (!cancelled) setIsLoading(false);
+                if (!cancelled) {
+                    setIsLoading(false);
+                }
             }
         };
 
-        load();
+        if (productId) load();
+
         return () => {
             cancelled = true;
         };
     }, [productId]);
 
+    // Toggle filament selection
     const toggle = (id) => {
         setSelected((prev) => {
             const next = new Set(prev);
-            if (next.has(id)) next.delete(id);
-            else next.add(id);
+
+            if (next.has(id)) {
+                next.delete(id);
+            } else {
+                next.add(id);
+            }
+
             return next;
         });
     };
 
-    // Flat list of {id, name, hex, filamentName} across the currently-ticked
-    // filaments. Combos are only pickable from this set — the dropdowns
-    // narrow with the filament selection so admin can't define a pair whose
-    // colour isn't actually available on this product.
+    // Colours belonging to selected filaments
     const availableColors = useMemo(() => {
         const list = [];
+
         filaments
             .filter((f) => selected.has(f._id))
             .forEach((f) => {
@@ -118,15 +138,14 @@ export default function FilamentsTab({ productId, onClose }) {
                     });
                 });
             });
+
         return list;
     }, [filaments, selected]);
 
-    // Dual-colour prints share a filament (you can't mix PLA Metallic and
-    // PLA Pro on one object), so once Primary is picked the Secondary list
-    // is narrowed to colours from the same filament. Clears Secondary when
-    // the Primary move breaks that invariant.
+    // Keep both colours within the same filament
     const primaryFilamentId = useMemo(() => {
         if (!newPrimary) return null;
+
         return (
             availableColors.find((c) => c.id === newPrimary)?.filamentId ||
             null
@@ -135,99 +154,147 @@ export default function FilamentsTab({ productId, onClose }) {
 
     const secondaryChoices = useMemo(() => {
         if (!primaryFilamentId) return availableColors;
+
         return availableColors.filter(
             (c) => c.filamentId === primaryFilamentId
         );
     }, [availableColors, primaryFilamentId]);
 
+    // Clear secondary colour if it no longer belongs to the primary filament
     useEffect(() => {
         if (!newSecondary || !primaryFilamentId) return;
-        const sec = availableColors.find((c) => c.id === newSecondary);
-        if (sec && sec.filamentId !== primaryFilamentId) {
+
+        const secondaryColor = availableColors.find(
+            (c) => c.id === newSecondary
+        );
+
+        if (
+            secondaryColor &&
+            secondaryColor.filamentId !== primaryFilamentId
+        ) {
             setNewSecondary("");
         }
     }, [availableColors, newSecondary, primaryFilamentId]);
 
+    // Colour lookup for displaying saved combinations
     const colorById = useMemo(() => {
         const map = new Map();
-        // include colours from every filament, not just selected ones, so
-        // existing combos that reference an unticked filament still render
-        // their swatch and name rather than appearing as a bare id.
-        filaments.forEach((f) =>
-            (f.colors || []).forEach((c) =>
+
+        filaments.forEach((f) => {
+            (f.colors || []).forEach((c) => {
                 map.set(c._id, {
                     id: c._id,
                     name: c.name,
                     hex: c.hex,
                     filamentName: f.name
-                })
-            )
-        );
+                });
+            });
+        });
+
         return map;
     }, [filaments]);
 
-    // directional: {A→B} and {B→A} are distinct pairs
-    const pairKey = (a, b) => `${a}|${b}`;
-    const existingPairKeys = new Set(
-        combos.map((p) => pairKey(p.primary, p.secondary))
-    );
-
+    // Add a new primary-secondary combination
     const addPair = () => {
         setCombosError("");
-        if (!newPrimary || !newSecondary) {
-            setCombosError("Pick both a Primary and a Secondary colour");
+
+        const primaryPartName = newPrimaryPartName.trim();
+        const secondaryPartName = newSecondaryPartName.trim();
+
+        if (
+            !primaryPartName ||
+            !newPrimary ||
+            !secondaryPartName ||
+            !newSecondary
+        ) {
+            setCombosError(
+                "Enter both part names and select both colours."
+            );
             return;
         }
+
         if (newPrimary === newSecondary) {
-            setCombosError("Primary and Secondary must be different");
+            setCombosError(
+                "Primary and Secondary colours must be different."
+            );
             return;
         }
-        if (existingPairKeys.has(pairKey(newPrimary, newSecondary))) {
-            setCombosError("That combination is already in the list");
+
+        const duplicate = combos.some(
+            (pair) =>
+                pair.primaryPartName.toLowerCase() ===
+                    primaryPartName.toLowerCase() &&
+                pair.primary === newPrimary &&
+                pair.secondaryPartName.toLowerCase() ===
+                    secondaryPartName.toLowerCase() &&
+                pair.secondary === newSecondary
+        );
+
+        if (duplicate) {
+            setCombosError("This combination already exists.");
             return;
         }
+
         setCombos((prev) => [
             ...prev,
-            { primary: newPrimary, secondary: newSecondary }
+            {
+                primaryPartName,
+                primary: newPrimary,
+                secondaryPartName,
+                secondary: newSecondary
+            }
         ]);
+
+        // Reset all four fields
+        setNewPrimaryPartName("");
         setNewPrimary("");
+        setNewSecondaryPartName("");
         setNewSecondary("");
     };
 
+    // Remove a saved combination
     const removePair = (idx) => {
         setCombos((prev) => prev.filter((_, i) => i !== idx));
     };
 
+    // Save combinations
     const saveCombos = async () => {
         setCombosSaving(true);
         setCombosError("");
+
         try {
-            await updateProduct(productId, { allowedColorCombos: combos });
-            showToast("Colour combinations saved");
-            // stay on the tab — the admin confirms via toast and clicks
-            // Done at the bottom of the modal when they're finished
-        } catch (err) {
-            setCombosError(err.message || "Failed to save combinations");
-            showToast(err.message || "Failed to save combinations", {
-                tone: "error"
+            await updateProduct(productId, {
+                allowedColorCombos: combos
             });
+
+            showToast("Colour combinations saved successfully.");
+        } catch (err) {
+            setCombosError(
+                err.message || "Failed to save colour combinations."
+            );
+
+            showToast(
+                err.message || "Failed to save colour combinations.",
+                { tone: "error" }
+            );
         } finally {
             setCombosSaving(false);
         }
     };
 
+    // Save selected filaments
     const handleSave = async () => {
         setIsSaving(true);
         setError("");
 
         try {
             await setProductFilaments(productId, Array.from(selected));
-            showToast("Filaments saved");
-            // stay on the tab so the admin can scroll down and set the
-            // Colour combinations next
+
+            showToast("Filaments saved successfully.");
         } catch (err) {
-            setError(err.message || "Failed to save");
-            showToast(err.message || "Failed to save filaments", {
+            setError(err.message || "Failed to save filaments.");
+
+            showToast(err.message || "Failed to save filaments.", {
                 tone: "error"
             });
         } finally {
@@ -249,6 +316,7 @@ export default function FilamentsTab({ productId, onClose }) {
                 <p className="mb-2 text-sm text-text">
                     No filaments in the catalog yet.
                 </p>
+
                 <Link
                     href="/dashboard/filaments"
                     className="text-xs font-bold text-accent hover:underline"
@@ -260,239 +328,326 @@ export default function FilamentsTab({ productId, onClose }) {
     }
 
     return (
-        <div className="space-y-4">
-            <p className="text-xs text-text-muted">
-                Tick each filament this product can be made in. Customers will see
-                those filaments and their in-stock colors on the product page.
-            </p>
+        <div className="space-y-5">
+            {/* Filament selection */}
+            <div>
+                <p className="mb-3 text-xs text-text-muted">
+                    Tick each filament this product can be made in.
+                    Customers will see those filaments and their in-stock
+                    colours on the product page.
+                </p>
 
-            <div className="grid grid-cols-2 gap-1.5">
-                {filaments.map((filament) => {
-                    const colorCount = filament.colors?.length || 0;
-                    const inStock = (filament.colors || []).filter(
-                        (c) => c.stock > 0
-                    ).length;
-                    const checked = selected.has(filament._id);
+                <div className="grid grid-cols-2 gap-1.5">
+                    {filaments.map((filament) => {
+                        const colorCount = filament.colors?.length || 0;
 
-                    return (
-                        <label
-                            key={filament._id}
-                            className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 transition ${
-                                checked
-                                    ? "border-accent bg-accent/5"
-                                    : "border-border bg-card hover:border-accent/40"
-                            }`}
-                        >
-                            <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() => toggle(filament._id)}
-                                className="h-3.5 w-3.5 shrink-0"
-                            />
+                        const inStock = (filament.colors || []).filter(
+                            (c) => c.stock > 0
+                        ).length;
 
-                            <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-                                <div className="min-w-0">
-                                    <p className="truncate text-sm font-semibold leading-tight text-text">
-                                        {filament.name}
-                                        <span className="ml-1 text-[11px] font-normal text-text-muted">
-                                            {filament.type}
-                                        </span>
-                                    </p>
-                                    <p className="text-[10px] leading-tight text-text-muted">
-                                        {inStock}/{colorCount} ·{" "}
-                                        {filament.priceDelta > 0 &&
-                                            `+₹${filament.priceDelta}`}
-                                        {filament.priceDelta > 0 &&
-                                            filament.priceMultiplier !== 1 &&
-                                            " · "}
-                                        {filament.priceMultiplier !== 1 &&
-                                            `×${filament.priceMultiplier}`}
-                                        {filament.priceDelta === 0 &&
-                                            filament.priceMultiplier === 1 &&
-                                            "base price"}
-                                    </p>
+                        const checked = selected.has(filament._id);
+
+                        return (
+                            <label
+                                key={filament._id}
+                                className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 transition ${
+                                    checked
+                                        ? "border-accent bg-accent/5"
+                                        : "border-border bg-card hover:border-accent/40"
+                                }`}
+                            >
+                                <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => toggle(filament._id)}
+                                    className="h-3.5 w-3.5 shrink-0"
+                                />
+
+                                <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <p className="truncate text-sm font-semibold leading-tight text-text">
+                                            {filament.name}
+
+                                            <span className="ml-1 text-[11px] font-normal text-text-muted">
+                                                {filament.type}
+                                            </span>
+                                        </p>
+
+                                        <p className="text-[10px] leading-tight text-text-muted">
+                                            {inStock}/{colorCount} ·{" "}
+                                            {filament.priceDelta > 0 &&
+                                                `+₹${filament.priceDelta}`}
+
+                                            {filament.priceDelta > 0 &&
+                                                filament.priceMultiplier !== 1 &&
+                                                " · "}
+
+                                            {filament.priceMultiplier !== 1 &&
+                                                `×${filament.priceMultiplier}`}
+
+                                            {filament.priceDelta === 0 &&
+                                                filament.priceMultiplier === 1 &&
+                                                "base price"}
+                                        </p>
+                                    </div>
+
+                                    <div className="flex shrink-0 -space-x-1">
+                                        {(filament.colors || [])
+                                            .slice(0, 5)
+                                            .map((color) => (
+                                                <span
+                                                    key={color._id}
+                                                    className={`block h-4 w-4 rounded-full border-2 border-card ${
+                                                        color.stock <= 0
+                                                            ? "opacity-30"
+                                                            : ""
+                                                    }`}
+                                                    style={{
+                                                        background: color.hex
+                                                    }}
+                                                    title={
+                                                        color.stock > 0
+                                                            ? color.name
+                                                            : `${color.name} — OOS`
+                                                    }
+                                                />
+                                            ))}
+
+                                        {colorCount > 5 && (
+                                            <span className="ml-1 flex h-4 items-center text-[9px] font-bold text-text-muted">
+                                                +{colorCount - 5}
+                                            </span>
+                                        )}
+                                    </div>
                                 </div>
+                            </label>
+                        );
+                    })}
+                </div>
 
-                                <div className="flex shrink-0 -space-x-1">
-                                    {(filament.colors || [])
-                                        .slice(0, 5)
-                                        .map((color) => (
-                                            <span
-                                                key={color._id}
-                                                className={`block h-4 w-4 rounded-full border-2 border-card ${
-                                                    color.stock <= 0
-                                                        ? "opacity-30"
-                                                        : ""
-                                                }`}
-                                                style={{ background: color.hex }}
-                                                title={
-                                                    color.stock > 0
-                                                        ? color.name
-                                                        : `${color.name} — OOS`
-                                                }
-                                            />
-                                        ))}
-                                    {colorCount > 5 && (
-                                        <span className="ml-1 flex h-4 items-center text-[9px] font-bold text-text-muted">
-                                            +{colorCount - 5}
-                                        </span>
-                                    )}
-                                </div>
-                            </div>
-                        </label>
-                    );
-                })}
+                {error && (
+                    <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
+                        {error}
+                    </p>
+                )}
+
+                <div className="mt-3 flex items-center justify-between gap-3">
+                    <p className="text-xs text-text-muted">
+                        {selected.size} filament
+                        {selected.size === 1 ? "" : "s"} selected
+                    </p>
+
+                    <button
+                        onClick={handleSave}
+                        disabled={isSaving}
+                        className="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-accent-dark disabled:opacity-70"
+                    >
+                        {isSaving ? "Saving..." : "Save filaments"}
+                    </button>
+                </div>
             </div>
 
-            {error && (
-                <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
-                    {error}
-                </p>
-            )}
-
-            <div className="flex items-center justify-between gap-3">
-                <p className="text-xs text-text-muted">
-                    {selected.size} filament{selected.size === 1 ? "" : "s"}{" "}
-                    selected
-                </p>
-                <button
-                    onClick={handleSave}
-                    disabled={isSaving}
-                    className="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-accent-dark disabled:opacity-70"
-                >
-                    {isSaving ? "Saving..." : "Save filaments"}
-                </button>
-            </div>
-
+            {/* Dual-colour combination manager */}
             {allowDualColor && (
-                <div className="mt-4 rounded-xl border border-border p-4">
-                    <div className="mb-3">
-                        <p className="text-sm font-bold text-text">
-                            Colour combinations
-                        </p>
-                        <p className="mt-0.5 text-xs text-text-muted">
-                            Define the exact Primary + Secondary pairs
-                            customers can pick. Leave empty to allow any pair.
-                            Pairs are directional — the first colour is the
-                            Primary slot on the storefront, the second is the
-                            Secondary slot.
+                <div className="space-y-4 rounded-xl border border-border bg-card p-4">
+                    <div>
+                        <h3 className="text-sm font-semibold text-text">
+                            Dual Colour Combinations
+                        </h3>
+
+                        <p className="mt-1 text-xs text-text-muted">
+                            Set the part name and colour independently for
+                            Primary and Secondary parts.
                         </p>
                     </div>
 
-                    {combos.length > 0 ? (
-                        <ul className="mb-3 space-y-1.5">
-                            {combos.map((pair, idx) => {
-                                const a = colorById.get(pair.primary);
-                                const b = colorById.get(pair.secondary);
-                                return (
-                                    <li
-                                        key={`${pair.primary}-${pair.secondary}-${idx}`}
-                                        className="flex items-center justify-between gap-3 rounded-lg bg-bg px-3 py-2 text-sm"
-                                    >
-                                        <div className="flex min-w-0 items-center gap-2">
-                                            <span className="flex -space-x-1">
-                                                <span
-                                                    className="h-4 w-4 rounded-full border border-card"
-                                                    style={{
-                                                        background:
-                                                            a?.hex || "#ccc"
-                                                    }}
-                                                />
-                                                <span
-                                                    className="h-4 w-4 rounded-full border border-card"
-                                                    style={{
-                                                        background:
-                                                            b?.hex || "#ccc"
-                                                    }}
-                                                />
-                                            </span>
-                                            <span className="truncate text-text">
-                                                {a?.name || "Unknown"} +{" "}
-                                                {b?.name || "Unknown"}
-                                            </span>
-                                        </div>
-                                        <button
-                                            onClick={() => removePair(idx)}
-                                            className="text-text-muted hover:text-red-500"
-                                            aria-label="Remove pair"
-                                        >
-                                            <Trash2 size={13} />
-                                        </button>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    ) : (
-                        <p className="mb-3 text-xs italic text-text-muted">
-                            No combinations defined — all pairs allowed.
+                    {/* Primary part */}
+                    <div className="space-y-2">
+                        <p className="text-xs font-semibold text-text">
+                            Primary Part
                         </p>
-                    )}
 
-                    <div className="flex flex-wrap items-center gap-2">
+                        <input
+                            type="text"
+                            value={newPrimaryPartName}
+                            onChange={(e) =>
+                                setNewPrimaryPartName(e.target.value)
+                            }
+                            placeholder="Primary part name (e.g. Body)"
+                            className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-text outline-none focus:border-accent"
+                        />
+
                         <select
                             value={newPrimary}
-                            onChange={(e) => setNewPrimary(e.target.value)}
-                            className="min-w-0 flex-1 rounded-lg border border-border bg-card px-2 py-2 text-sm"
+                            onChange={(e) => {
+                                setNewPrimary(e.target.value);
+                                setNewSecondary("");
+                            }}
+                            className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-text"
                         >
-                            <option value="">Primary colour…</option>
-                            {availableColors.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                    {c.name} · {c.filamentName}
+                            <option value="">Select Primary Colour</option>
+
+                            {availableColors.map((color) => (
+                                <option key={color.id} value={color.id}>
+                                    {color.name} · {color.filamentName}
                                 </option>
                             ))}
                         </select>
+                    </div>
+
+                    {/* Secondary part */}
+                    <div className="space-y-2">
+                        <p className="text-xs font-semibold text-text">
+                            Secondary Part
+                        </p>
+
+                        <input
+                            type="text"
+                            value={newSecondaryPartName}
+                            onChange={(e) =>
+                                setNewSecondaryPartName(e.target.value)
+                            }
+                            placeholder="Secondary part name (e.g. Handle)"
+                            className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-text outline-none focus:border-accent"
+                        />
+
                         <select
                             value={newSecondary}
-                            onChange={(e) => setNewSecondary(e.target.value)}
+                            onChange={(e) =>
+                                setNewSecondary(e.target.value)
+                            }
                             disabled={!newPrimary}
-                            className="min-w-0 flex-1 rounded-lg border border-border bg-card px-2 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+                            className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-text disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             <option value="">
                                 {newPrimary
-                                    ? "Secondary colour…"
-                                    : "Pick a Primary first"}
+                                    ? "Select Secondary Colour"
+                                    : "Select Primary Colour First"}
                             </option>
+
                             {secondaryChoices
                                 .filter((c) => c.id !== newPrimary)
-                                .map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                        {c.name} · {c.filamentName}
+                                .map((color) => (
+                                    <option key={color.id} value={color.id}>
+                                        {color.name} · {color.filamentName}
                                     </option>
                                 ))}
                         </select>
-                        <button
-                            onClick={addPair}
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-white"
-                            aria-label="Add pair"
-                        >
-                            <Plus size={16} />
-                        </button>
                     </div>
 
-                    {availableColors.length === 0 && (
-                        <p className="mt-2 text-xs italic text-text-muted">
-                            Tick at least one filament above to pick colours
-                            from.
-                        </p>
-                    )}
+                    {/* Add combination */}
+                    <button
+                        type="button"
+                        onClick={addPair}
+                        disabled={!availableColors.length}
+                        className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        <Plus size={16} />
+                        Add Combination
+                    </button>
 
                     {combosError && (
-                        <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
+                        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
                             {combosError}
                         </p>
                     )}
 
-                    <div className="mt-3 flex items-center justify-between gap-3">
-                        <p className="text-xs text-text-muted">
-                            {combos.length} combination
-                            {combos.length === 1 ? "" : "s"}
-                        </p>
+                    {/* Saved combinations */}
+                    {combos.length > 0 && (
+                        <div className="space-y-2">
+                            <p className="text-xs font-semibold text-text">
+                                Added Combinations ({combos.length})
+                            </p>
+
+                            {combos.map((pair, index) => {
+                                const primaryColor = colorById.get(
+                                    pair.primary
+                                );
+
+                                const secondaryColor = colorById.get(
+                                    pair.secondary
+                                );
+
+                                return (
+                                    <div
+                                        key={`${pair.primary}-${pair.secondary}-${index}`}
+                                        className="flex items-center justify-between gap-3 rounded-lg border border-border p-3"
+                                    >
+                                        <div className="min-w-0 flex-1 space-y-2">
+                                            {/* Primary display */}
+                                            <div className="flex items-center gap-2">
+                                                <span
+                                                    className="h-4 w-4 shrink-0 rounded-full border border-border"
+                                                    style={{
+                                                        background:
+                                                            primaryColor?.hex ||
+                                                            "#ccc"
+                                                    }}
+                                                />
+
+                                                <div className="min-w-0">
+                                                    <p className="text-[10px] text-text-muted">
+                                                        Primary ·{" "}
+                                                        {pair.primaryPartName}
+                                                    </p>
+
+                                                    <p className="truncate text-xs font-semibold text-text">
+                                                        {primaryColor?.name ||
+                                                            "Unknown colour"}
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            {/* Secondary display */}
+                                            <div className="flex items-center gap-2">
+                                                <span
+                                                    className="h-4 w-4 shrink-0 rounded-full border border-border"
+                                                    style={{
+                                                        background:
+                                                            secondaryColor?.hex ||
+                                                            "#ccc"
+                                                    }}
+                                                />
+
+                                                <div className="min-w-0">
+                                                    <p className="text-[10px] text-text-muted">
+                                                        Secondary ·{" "}
+                                                        {pair.secondaryPartName}
+                                                    </p>
+
+                                                    <p className="truncate text-xs font-semibold text-text">
+                                                        {secondaryColor?.name ||
+                                                            "Unknown colour"}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => removePair(index)}
+                                            className="shrink-0 rounded-lg p-2 text-red-500 transition hover:bg-red-50"
+                                            aria-label="Remove combination"
+                                        >
+                                            <Trash2 size={16} />
+                                        </button>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+
+                    {/* Save combinations */}
+                    <div className="flex justify-end border-t border-border pt-3">
                         <button
+                            type="button"
                             onClick={saveCombos}
                             disabled={combosSaving}
-                            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-dark disabled:opacity-70"
+                            className="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-accent-dark disabled:opacity-70"
                         >
-                            {combosSaving ? "Saving..." : "Save combinations"}
+                            {combosSaving
+                                ? "Saving..."
+                                : "Save Colour Combinations"}
                         </button>
                     </div>
                 </div>

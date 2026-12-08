@@ -42,13 +42,15 @@ export default function DetailsTab({ product, onSaved }) {
         status: product?.status || "DRAFT",
         descriptionHeading: product?.descriptionHeading || "",
         descriptionHeadingColor: product?.descriptionHeadingColor || "",
-        descriptionPoints:
-            Array.isArray(product?.descriptionPoints) && product.descriptionPoints.length
-                ? product.descriptionPoints.map((p) => ({
-                      text: p?.text || "",
-                      color: p?.color || ""
-                  }))
-                : [{ text: "", color: "" }],
+        descriptionPoints: (() => {
+            const source = Array.isArray(product?.descriptionPoints)
+                ? product.descriptionPoints
+                : [];
+            return [0, 1].map((i) => ({
+                text: source[i]?.text || "",
+                color: source[i]?.color || ""
+            }));
+        })(),
         isCustomisable: product?.isCustomisable || false,
         allowDualColor: product?.allowDualColor || false,
         dualColorSurcharge: product?.dualColorSurcharge ?? 0
@@ -333,7 +335,7 @@ export default function DetailsTab({ product, onSaved }) {
                     <input
                         type="text"
                         maxLength={80}
-                        placeholder='Defaults to "About this object"'
+                        placeholder="Heading"
                         className={`${inputClass} flex-1`}
                         value={form.descriptionHeading}
                         onChange={(e) =>
@@ -372,16 +374,16 @@ export default function DetailsTab({ product, onSaved }) {
                 </div>
             </FormField>
 
-            <FormField label="Points regarding product">
+            <FormField label="Descriptions">
                 <div className="space-y-2">
                     {form.descriptionPoints.map((point, index) => (
                         <div key={index} className="flex items-start gap-2">
-                            <span className="pt-2.5 text-xs font-semibold text-text-muted">
-                                {index + 1}.
+                            <span className="shrink-0 pt-2.5 text-xs font-semibold text-text-muted">
+                                Description {index + 1}
                             </span>
                             <textarea
                                 className={`${inputClass} min-h-10 flex-1 resize-y`}
-                                placeholder="Point text"
+                                placeholder={`Description ${index + 1} text`}
                                 value={point.text}
                                 onChange={(e) =>
                                     setForm((prev) => ({
@@ -397,7 +399,7 @@ export default function DetailsTab({ product, onSaved }) {
                             />
                             <input
                                 type="color"
-                                title="Point colour (blank = default)"
+                                title="Description colour (blank = default)"
                                 className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-border"
                                 value={point.color || "#000000"}
                                 onChange={(e) =>
@@ -430,41 +432,8 @@ export default function DetailsTab({ product, onSaved }) {
                                     Clear
                                 </button>
                             )}
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setForm((prev) => ({
-                                        ...prev,
-                                        descriptionPoints:
-                                            prev.descriptionPoints.length > 1
-                                                ? prev.descriptionPoints.filter(
-                                                      (_, i) => i !== index
-                                                  )
-                                                : [{ text: "", color: "" }]
-                                    }))
-                                }
-                                className="rounded-lg border border-border px-2 py-1.5 text-xs text-text-muted hover:text-red-500"
-                                title="Remove point"
-                            >
-                                ×
-                            </button>
                         </div>
                     ))}
-                    <button
-                        type="button"
-                        onClick={() =>
-                            setForm((prev) => ({
-                                ...prev,
-                                descriptionPoints: [
-                                    ...prev.descriptionPoints,
-                                    { text: "", color: "" }
-                                ]
-                            }))
-                        }
-                        className="rounded-lg border border-dashed border-border px-3 py-1.5 text-xs font-semibold text-text-muted hover:border-accent hover:text-accent"
-                    >
-                        + Add point
-                    </button>
                 </div>
             </FormField>
 

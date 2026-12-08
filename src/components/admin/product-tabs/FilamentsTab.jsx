@@ -194,26 +194,22 @@ export default function FilamentsTab({ productId, onClose }) {
         return map;
     }, [filaments]);
 
-    // Add a new primary-secondary combination
+    // Add a new primary-secondary combination.
+    // Part names are required (they label the pickers on the storefront);
+    // colours are optional — leave them blank to let the customer pick any
+    // colour for that part.
     const addPair = () => {
         setCombosError("");
 
         const primaryPartName = newPrimaryPartName.trim();
         const secondaryPartName = newSecondaryPartName.trim();
 
-        if (
-            !primaryPartName ||
-            !newPrimary ||
-            !secondaryPartName ||
-            !newSecondary
-        ) {
-            setCombosError(
-                "Enter both part names and select both colours."
-            );
+        if (!primaryPartName || !secondaryPartName) {
+            setCombosError("Enter both Primary and Secondary part names.");
             return;
         }
 
-        if (newPrimary === newSecondary) {
+        if (newPrimary && newSecondary && newPrimary === newSecondary) {
             setCombosError(
                 "Primary and Secondary colours must be different."
             );
@@ -224,10 +220,10 @@ export default function FilamentsTab({ productId, onClose }) {
             (pair) =>
                 pair.primaryPartName.toLowerCase() ===
                     primaryPartName.toLowerCase() &&
-                pair.primary === newPrimary &&
+                (pair.primary || "") === (newPrimary || "") &&
                 pair.secondaryPartName.toLowerCase() ===
                     secondaryPartName.toLowerCase() &&
-                pair.secondary === newSecondary
+                (pair.secondary || "") === (newSecondary || "")
         );
 
         if (duplicate) {
@@ -239,9 +235,9 @@ export default function FilamentsTab({ productId, onClose }) {
             ...prev,
             {
                 primaryPartName,
-                primary: newPrimary,
+                primary: newPrimary || null,
                 secondaryPartName,
-                secondary: newSecondary
+                secondary: newSecondary || null
             }
         ]);
 
@@ -452,12 +448,18 @@ export default function FilamentsTab({ productId, onClose }) {
                 <div className="space-y-4 rounded-xl border border-border bg-card p-4">
                     <div>
                         <h3 className="text-sm font-semibold text-text">
-                            Dual Colour Combinations
+                            Dual Colour Combinations{" "}
+                            <span className="font-normal text-text-muted">
+                                (optional)
+                            </span>
                         </h3>
 
                         <p className="mt-1 text-xs text-text-muted">
-                            Set the part name and colour independently for
-                            Primary and Secondary parts.
+                            Leave this empty to let customers pick any two
+                            colours from the selected filament on the
+                            storefront. Add specific combinations here only
+                            if you want to restrict which Primary + Secondary
+                            pairs are allowed.
                         </p>
                     </div>
 
@@ -485,7 +487,9 @@ export default function FilamentsTab({ productId, onClose }) {
                             }}
                             className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-text"
                         >
-                            <option value="">Select Primary Colour</option>
+                            <option value="">
+                                Primary Colour (optional — any)
+                            </option>
 
                             {availableColors.map((color) => (
                                 <option key={color.id} value={color.id}>
@@ -516,13 +520,10 @@ export default function FilamentsTab({ productId, onClose }) {
                             onChange={(e) =>
                                 setNewSecondary(e.target.value)
                             }
-                            disabled={!newPrimary}
-                            className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-text disabled:cursor-not-allowed disabled:opacity-50"
+                            className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-text"
                         >
                             <option value="">
-                                {newPrimary
-                                    ? "Select Secondary Colour"
-                                    : "Select Primary Colour First"}
+                                Secondary Colour (optional — any)
                             </option>
 
                             {secondaryChoices
@@ -577,12 +578,20 @@ export default function FilamentsTab({ productId, onClose }) {
                                             {/* Primary display */}
                                             <div className="flex items-center gap-2">
                                                 <span
-                                                    className="h-4 w-4 shrink-0 rounded-full border border-border"
-                                                    style={{
-                                                        background:
-                                                            primaryColor?.hex ||
-                                                            "#ccc"
-                                                    }}
+                                                    className={`h-4 w-4 shrink-0 rounded-full border border-border ${
+                                                        pair.primary
+                                                            ? ""
+                                                            : "bg-[conic-gradient(red,yellow,lime,aqua,blue,magenta,red)]"
+                                                    }`}
+                                                    style={
+                                                        pair.primary
+                                                            ? {
+                                                                  background:
+                                                                      primaryColor?.hex ||
+                                                                      "#ccc"
+                                                              }
+                                                            : undefined
+                                                    }
                                                 />
 
                                                 <div className="min-w-0">
@@ -592,8 +601,10 @@ export default function FilamentsTab({ productId, onClose }) {
                                                     </p>
 
                                                     <p className="truncate text-xs font-semibold text-text">
-                                                        {primaryColor?.name ||
-                                                            "Unknown colour"}
+                                                        {pair.primary
+                                                            ? primaryColor?.name ||
+                                                              "Unknown colour"
+                                                            : "Any colour"}
                                                     </p>
                                                 </div>
                                             </div>
@@ -601,12 +612,20 @@ export default function FilamentsTab({ productId, onClose }) {
                                             {/* Secondary display */}
                                             <div className="flex items-center gap-2">
                                                 <span
-                                                    className="h-4 w-4 shrink-0 rounded-full border border-border"
-                                                    style={{
-                                                        background:
-                                                            secondaryColor?.hex ||
-                                                            "#ccc"
-                                                    }}
+                                                    className={`h-4 w-4 shrink-0 rounded-full border border-border ${
+                                                        pair.secondary
+                                                            ? ""
+                                                            : "bg-[conic-gradient(red,yellow,lime,aqua,blue,magenta,red)]"
+                                                    }`}
+                                                    style={
+                                                        pair.secondary
+                                                            ? {
+                                                                  background:
+                                                                      secondaryColor?.hex ||
+                                                                      "#ccc"
+                                                              }
+                                                            : undefined
+                                                    }
                                                 />
 
                                                 <div className="min-w-0">
@@ -616,8 +635,10 @@ export default function FilamentsTab({ productId, onClose }) {
                                                     </p>
 
                                                     <p className="truncate text-xs font-semibold text-text">
-                                                        {secondaryColor?.name ||
-                                                            "Unknown colour"}
+                                                        {pair.secondary
+                                                            ? secondaryColor?.name ||
+                                                              "Unknown colour"
+                                                            : "Any colour"}
                                                     </p>
                                                 </div>
                                             </div>

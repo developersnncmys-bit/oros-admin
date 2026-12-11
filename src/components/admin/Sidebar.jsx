@@ -26,7 +26,7 @@ export default function Sidebar({ open, onClose }) {
             >
                 <div className="flex h-20 items-center gap-2.5 border-b border-border bg-primary px-5">
                     <img
-                        src="/logo/oros-new-logo.png"
+                        src="/logo/oros-logo-tm2.svg"
                         alt="OROS"
                         className="h-16 w-16 shrink-0 rounded-lg object-contain"
                     />

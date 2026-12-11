@@ -15,9 +15,9 @@ export const metadata = {
   title: "OROS Admin",
   description: "Admin console for the OROS 3D printing store",
   icons: {
-    icon: "/favicon.png",
-    shortcut: "/favicon.png",
-    apple: "/favicon.png",
+    icon: "/oros-logo-tm3.svg",
+    shortcut: "/oros-logo-tm3.svg",
+    apple: "/oros-logo-tm3.svg",
   },
 };
 

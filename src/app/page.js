@@ -150,7 +150,7 @@ export default function LoginPage() {
 
                 <div className="relative z-10 flex flex-col items-center text-center">
                     <img
-                        src="/logo/oros-footer-logo.png"
+                        src="/logo/oros-logo-tm1.svg"
                         alt="OROS"
                         className="h-24 w-24 object-contain sm:h-32 sm:w-32 lg:h-46 lg:w-46"
                     />

@@ -330,7 +330,7 @@ export default function DetailsTab({ product, onSaved }) {
                 </FormField>
             </div>
 
-            <FormField label="About heading (optional)">
+            {/* <FormField label="About heading (optional)">
                 <div className="flex items-center gap-2">
                     <input
                         type="text"
@@ -372,7 +372,7 @@ export default function DetailsTab({ product, onSaved }) {
                         </button>
                     )}
                 </div>
-            </FormField>
+            </FormField> */}
 
             <FormField label="Descriptions">
                 <div className="space-y-2">

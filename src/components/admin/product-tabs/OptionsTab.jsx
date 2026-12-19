@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2, X, Check } from "lucide-react";
 
 import {
     getProductOptions,
@@ -9,7 +9,8 @@ import {
     deleteProductOption,
     getOptionValues,
     createOptionValue,
-    deleteOptionValue
+    deleteOptionValue,
+    updateOptionValue
 } from "@/api/product.api";
 import { inputClass } from "@/components/ui/FormField";
 import { extractList } from "@/utils/extractList";
@@ -41,6 +42,7 @@ export default function OptionsTab({ productId }) {
     const [error, setError] = useState("");
 
     const [newValue, setNewValue] = useState({});
+    const [editingValue, setEditingValue] = useState(null); // { optionId, valueId, draft }
 
     const [refreshKey, setRefreshKey] = useState(0);
     const reload = () => setRefreshKey((key) => key + 1);
@@ -134,6 +136,43 @@ export default function OptionsTab({ productId }) {
         }
     };
 
+    const handleEditValue = (optionId, val) => {
+        setEditingValue({
+            optionId,
+            valueId: val._id,
+            draft: {
+                value: val.value,
+                priceDelta: val.priceDelta ?? 0,
+                priceMultiplier: val.priceMultiplier ?? 1,
+                length: val.length ?? "",
+                width: val.width ?? "",
+                height: val.height ?? "",
+                unit: val.unit || "cm"
+            }
+        });
+    };
+
+    const handleUpdateValue = async () => {
+        if (!editingValue) return;
+        const { optionId, valueId, draft } = editingValue;
+        const toDim = (v) => (v === undefined || v === "" || v === null ? null : Number(v));
+        try {
+            await updateOptionValue(optionId, valueId, {
+                value: draft.value,
+                priceDelta: Number(draft.priceDelta) || 0,
+                priceMultiplier: Number(draft.priceMultiplier) || 1,
+                length: toDim(draft.length),
+                width: toDim(draft.width),
+                height: toDim(draft.height),
+                unit: draft.unit || "cm"
+            });
+            setEditingValue(null);
+            reload();
+        } catch (err) {
+            alertDialog(err.message || "Failed to update value");
+        }
+    };
+
     const handleDeleteValue = async (optionId, valueId) => {
         if (!(await confirmDialog({ title: "Delete value?" }))) return;
 
@@ -167,7 +206,103 @@ export default function OptionsTab({ productId }) {
 
                     <div className="space-y-2">
                         {(valuesByOption[option._id] || []).map((val) => {
+                            const isEditing =
+                                editingValue?.optionId === option._id &&
+                                editingValue?.valueId === val._id;
                             const dims = isSizeOption(option) ? formatDimensions(val) : "";
+
+                            if (isEditing) {
+                                return (
+                                    <div key={val._id} className="space-y-2 rounded-lg bg-bg px-3 py-2">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <input
+                                                autoFocus
+                                                placeholder="Value"
+                                                value={editingValue.draft.value}
+                                                onChange={(e) =>
+                                                    setEditingValue((prev) => ({
+                                                        ...prev,
+                                                        draft: { ...prev.draft, value: e.target.value }
+                                                    }))
+                                                }
+                                                className={`${inputClass} min-w-0 flex-1`}
+                                            />
+                                            <input
+                                                type="number"
+                                                placeholder="+₹"
+                                                value={editingValue.draft.priceDelta}
+                                                onChange={(e) =>
+                                                    setEditingValue((prev) => ({
+                                                        ...prev,
+                                                        draft: { ...prev.draft, priceDelta: e.target.value }
+                                                    }))
+                                                }
+                                                className={`${inputClass} w-24`}
+                                            />
+                                            <input
+                                                type="number"
+                                                placeholder="×"
+                                                value={editingValue.draft.priceMultiplier}
+                                                onChange={(e) =>
+                                                    setEditingValue((prev) => ({
+                                                        ...prev,
+                                                        draft: { ...prev.draft, priceMultiplier: e.target.value }
+                                                    }))
+                                                }
+                                                className={`${inputClass} w-20`}
+                                            />
+                                            <button
+                                                onClick={handleUpdateValue}
+                                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-white"
+                                            >
+                                                <Check size={14} />
+                                            </button>
+                                            <button
+                                                onClick={() => setEditingValue(null)}
+                                                className="text-text-muted hover:text-red-500"
+                                            >
+                                                <X size={14} />
+                                            </button>
+                                        </div>
+                                        {isSizeOption(option) && (
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                {["length", "width", "height"].map((dim, i) => (
+                                                    <input
+                                                        key={dim}
+                                                        type="number"
+                                                        min="0"
+                                                        step="0.1"
+                                                        placeholder={["L", "W", "H"][i]}
+                                                        value={editingValue.draft[dim]}
+                                                        onChange={(e) =>
+                                                            setEditingValue((prev) => ({
+                                                                ...prev,
+                                                                draft: { ...prev.draft, [dim]: e.target.value }
+                                                            }))
+                                                        }
+                                                        className={`${inputClass} w-16`}
+                                                    />
+                                                ))}
+                                                <select
+                                                    value={editingValue.draft.unit}
+                                                    onChange={(e) =>
+                                                        setEditingValue((prev) => ({
+                                                            ...prev,
+                                                            draft: { ...prev.draft, unit: e.target.value }
+                                                        }))
+                                                    }
+                                                    className={`${inputClass} w-20`}
+                                                >
+                                                    {DIMENSION_UNITS.map((u) => (
+                                                        <option key={u} value={u}>{u}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            }
+
                             return (
                                 <div
                                     key={val._id}
@@ -182,12 +317,20 @@ export default function OptionsTab({ productId }) {
                                     <span className="shrink-0 text-text-muted">
                                         +₹{val.priceDelta} · ×{val.priceMultiplier}
                                     </span>
-                                    <button
-                                        onClick={() => handleDeleteValue(option._id, val._id)}
-                                        className="text-text-muted hover:text-red-500"
-                                    >
-                                        <Trash2 size={12} />
-                                    </button>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            onClick={() => handleEditValue(option._id, val)}
+                                            className="text-text-muted hover:text-primary"
+                                        >
+                                            <Pencil size={12} />
+                                        </button>
+                                        <button
+                                            onClick={() => handleDeleteValue(option._id, val._id)}
+                                            className="text-text-muted hover:text-red-500"
+                                        >
+                                            <Trash2 size={12} />
+                                        </button>
+                                    </div>
                                 </div>
                             );
                         })}

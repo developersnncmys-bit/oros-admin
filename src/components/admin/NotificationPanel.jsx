@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { X, Package, FileText, Bell, Trash2 } from "lucide-react";
+import { X, Package, FileText, Bell, Trash2, Star } from "lucide-react";
 
 import { useNotificationStore } from "@/store/useNotificationStore";
 import { formatTimeAgo } from "@/utils/format";
@@ -17,6 +17,10 @@ const iconFor = (type = "") => {
 
     if (type.startsWith("QUOTATION")) {
         return FileText;
+    }
+
+    if (type === "REVIEW_SUBMITTED") {
+        return Star;
     }
 
     return Bell;
@@ -44,6 +48,10 @@ const targetPathFor = (item) => {
 
     if (item.type?.startsWith("QUOTATION")) {
         return `/dashboard/quotations?id=${id}`;
+    }
+
+    if (item.type === "REVIEW_SUBMITTED") {
+        return `/dashboard/reviews`;
     }
 
     return null;

@@ -12,7 +12,8 @@ import {
     PlusSquare,
     Image,
     Palette,
-    Settings
+    Settings,
+    Star
 } from "lucide-react";
 
 export const NAV_ITEMS = [
@@ -26,6 +27,7 @@ export const NAV_ITEMS = [
     { label: "Products", href: "/dashboard/products", icon: Box },
     { label: "Filaments", href: "/dashboard/filaments", icon: Palette },
     { label: "Quotations", href: "/dashboard/quotations", icon: FileText },
+    { label: "Reviews", href: "/dashboard/reviews", icon: Star },
     { label: "Orders", href: "/dashboard/orders", icon: Package },
     { label: "Team", href: "/dashboard/users", icon: Users },
     { label: "Customers", href: "/dashboard/customers", icon: UserCheck },

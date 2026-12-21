@@ -20,6 +20,7 @@ export default function DetailsTab({ product, onSaved }) {
 
     const [form, setForm] = useState({
         name: product?.name || "",
+        blurb: product?.blurb || "",
         sku: product?.sku || "",
         slug: product?.slug || "",
         basePrice: product?.basePrice ?? "",
@@ -98,6 +99,7 @@ export default function DetailsTab({ product, onSaved }) {
 
         const payload = {
             name: form.name,
+            blurb: form.blurb?.trim() || "",
             sku: form.sku,
             slug: form.slug || slugify(form.name),
             basePrice: Number(form.basePrice) || 0,
@@ -162,6 +164,22 @@ export default function DetailsTab({ product, onSaved }) {
                     />
                 </FormField>
             </div>
+
+            <FormField label="Blurb (short description)">
+                <input
+                    type="text"
+                    maxLength={120}
+                    placeholder="One-line summary shown on product cards in the shop"
+                    className={inputClass}
+                    value={form.blurb}
+                    onChange={(e) =>
+                        setForm((prev) => ({ ...prev, blurb: e.target.value }))
+                    }
+                />
+                <p className="mt-1 text-xs text-text-muted">
+                    Appears below the product name in listings. Keep it under 80 characters for best display.
+                </p>
+            </FormField>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <FormField label="Slug (auto)">
